@@ -25,6 +25,23 @@
           <input class="form-input" type="text" v-model="description" placeholder="Short summary" />
         </div>
 
+        <div class="form-group">
+          <label class="form-label">Author <span class="form-hint-inline">(optional — shown in export footer)</span></label>
+          <input class="form-input" type="text" v-model="author" placeholder="Your name" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Recipe Photo <span class="form-hint-inline">(optional)</span></label>
+          <div class="image-upload-area">
+            <img v-if="imageData" :src="imageData" class="image-preview-thumb" alt="Recipe preview" />
+            <input type="file" accept="image/*" @change="onImageFile" ref="imageInput" style="display:none" />
+            <button type="button" class="btn btn-secondary btn-sm" @click="imageInput.click()">
+              {{ imageData ? 'Change Photo' : 'Add Photo' }}
+            </button>
+            <button v-if="imageData" type="button" class="btn btn-sm" @click="imageData = ''">Remove</button>
+          </div>
+        </div>
+
         <div class="form-group" v-if="!isNew">
           <div class="meta-timestamps">
             <span>Created: {{ formatDate(createdAt) }}</span>
@@ -112,6 +129,8 @@ const isNew = computed(() => !props.recipeId)
 
 const title = ref('')
 const description = ref('')
+const author = ref('')
+const imageData = ref('')
 const instructions = ref('')
 const ingredients = ref([])
 const doughballWarmPct = ref(0)
@@ -121,6 +140,7 @@ const updatedAt = ref(null)
 const saving = ref(false)
 const error = ref('')
 const showTips = ref(false)
+const imageInput = ref(null)
 
 const previewHtml = computed(() => marked.parse(expandFractions(expandTemps(instructions.value || ''))))
 
@@ -137,6 +157,8 @@ onMounted(async () => {
     }))
     doughballWarmPct.value = r.doughballWarmPct
     doughballColdPct.value = r.doughballColdPct
+    author.value = r.author || ''
+    imageData.value = r.imageData || ''
     createdAt.value = r.createdAt
     updatedAt.value = r.updatedAt
   } catch (e) {
@@ -154,6 +176,8 @@ async function save() {
     instructions: instructions.value,
     doughballWarmPct: doughballWarmPct.value || 0,
     doughballColdPct: doughballColdPct.value || 0,
+    author: author.value.trim(),
+    imageData: imageData.value,
     ingredients: ingredients.value,
   }
   try {
@@ -171,6 +195,14 @@ async function save() {
 function formatDate(iso) {
   if (!iso) return '—'
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+}
+
+function onImageFile(e) {
+  const file = e.target.files[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = (ev) => { imageData.value = ev.target.result }
+  reader.readAsDataURL(file)
 }
 
 function buildRawValue(ing) {

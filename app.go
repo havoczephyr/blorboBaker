@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -22,6 +23,13 @@ type App struct {
 
 // NewApp creates a new App instance.
 func NewApp() *App { return &App{} }
+
+// shutdown is called by Wails when the application is about to quit.
+func (a *App) shutdown(ctx context.Context) {
+	if a.db != nil {
+		a.db.Close()
+	}
+}
 
 // startup is called by Wails when the application starts.
 func (a *App) startup(ctx context.Context) {
@@ -98,6 +106,67 @@ func (a *App) ExportRecipe(id int64, req recipe.ExportRequest) (string, error) {
 		return "", err
 	}
 	return recipe.GenerateMarkdown(r, scaled, req)
+}
+
+// ── Share / Import ────────────────────────────────────────────────────────────
+
+// ShareRecipe serialises a recipe to a .bbaker file chosen via a save dialog.
+func (a *App) ShareRecipe(id int64) (string, error) {
+	r, err := a.svc.GetRecipe(id)
+	if err != nil {
+		return "", err
+	}
+	data, err := recipe.MarshalRecipe(r)
+	if err != nil {
+		return "", err
+	}
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           "Share Recipe",
+		DefaultFilename: sanitiseFilename(r.Title) + ".bbaker",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "BlorboBaker Recipe (*.bbaker)", Pattern: "*.bbaker"},
+		},
+	})
+	if err != nil || path == "" {
+		return "", err
+	}
+	return path, os.WriteFile(path, data, 0o644)
+}
+
+// ImportRecipe opens a .bbaker file chosen via an open dialog and saves it as
+// a new recipe in the local database.
+func (a *App) ImportRecipe() (*db.RecipeWithIngredients, error) {
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Import Recipe",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "BlorboBaker Recipe (*.bbaker)", Pattern: "*.bbaker"},
+		},
+	})
+	if err != nil || path == "" {
+		return nil, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read file: %w", err)
+	}
+	req, err := recipe.UnmarshalRecipe(data)
+	if err != nil {
+		return nil, err
+	}
+	return a.svc.CreateRecipe(req)
+}
+
+// sanitiseFilename strips characters that are illegal in common filesystems.
+func sanitiseFilename(s string) string {
+	r := strings.NewReplacer(
+		"/", "-", "\\", "-", ":", "-", "*", "",
+		"?", "", "\"", "", "<", "", ">", "", "|", "",
+	)
+	result := strings.TrimSpace(r.Replace(s))
+	if result == "" {
+		return "recipe"
+	}
+	return result
 }
 
 // SaveExportFile opens a native OS save dialog and writes the given content to

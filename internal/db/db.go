@@ -96,6 +96,10 @@ func migrate(db *sql.DB) error {
 		);`,
 		// v2 — rename doughball_hot_pct to doughball_warm_pct
 		`ALTER TABLE recipes RENAME COLUMN doughball_hot_pct TO doughball_warm_pct;`,
+		// v3 — add author field
+		`ALTER TABLE recipes ADD COLUMN author TEXT NOT NULL DEFAULT '';`,
+		// v4 — add image data (stored as full data URL)
+		`ALTER TABLE recipes ADD COLUMN image_data TEXT NOT NULL DEFAULT '';`,
 	}
 
 	for i := version; i < len(migrations); i++ {

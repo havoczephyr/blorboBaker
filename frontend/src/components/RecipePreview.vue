@@ -13,6 +13,7 @@
           <!-- Active recipe actions -->
           <template v-if="!recipe.archivedAt">
             <button class="btn btn-secondary" @click="$emit('edit', recipe.id)">Edit</button>
+            <button class="btn btn-secondary" @click="$emit('share', recipe.id)">Share</button>
             <button class="btn btn-primary" @click="$emit('export', recipe.id)">Export</button>
           </template>
           <!-- Archived recipe actions -->
@@ -28,9 +29,17 @@
         <span>Created {{ formatDate(recipe.createdAt) }}</span>
         <span>·</span>
         <span>Updated {{ formatDate(recipe.updatedAt) }}</span>
+        <template v-if="recipe.author">
+          <span>·</span>
+          <span>By {{ recipe.author }}</span>
+        </template>
       </div>
 
       <blockquote v-if="recipe.description" class="preview-description">{{ recipe.description }}</blockquote>
+
+      <div v-if="recipe.imageData" class="preview-image">
+        <img :src="recipe.imageData" alt="Recipe photo" />
+      </div>
 
       <!-- Doughball settings (if set) -->
       <div v-if="recipe.doughballWarmPct || recipe.doughballColdPct" class="doughball-info">
@@ -86,7 +95,7 @@ import { GetRecipe } from '../../wailsjs/go/main/App'
 import { expandTemps, expandFractions } from '../utils/temps.js'
 
 const props = defineProps({ recipeId: { type: Number, default: null } })
-defineEmits(['edit', 'export', 'archive', 'restore', 'permdelete'])
+defineEmits(['edit', 'export', 'share', 'archive', 'restore', 'permdelete'])
 
 const recipe = ref(null)
 

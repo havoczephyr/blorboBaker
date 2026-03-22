@@ -19,6 +19,7 @@
       :selectedId="selectedId"
       @select="onSelect"
       @new="openNew"
+      @import="doImport"
     />
 
     <!-- Main content area -->
@@ -28,6 +29,7 @@
         :recipeId="selectedId"
         @edit="openEdit"
         @export="openExport"
+        @share="doShare"
         @archive="openArchive"
         @restore="doRestore"
         @permdelete="openPermDelete"
@@ -68,14 +70,14 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import RecipeList from './components/RecipeList.vue'
 import RecipePreview from './components/RecipePreview.vue'
 import RecipeWizard from './components/RecipeWizard.vue'
 import ExportDialog from './components/ExportDialog.vue'
 import ArchiveConfirm from './components/ArchiveConfirm.vue'
 import PermanentDeleteConfirm from './components/PermanentDeleteConfirm.vue'
-import { ArchiveRecipe, RestoreRecipe, PermanentlyDeleteRecipe } from '../wailsjs/go/main/App'
+import { ArchiveRecipe, RestoreRecipe, PermanentlyDeleteRecipe, ShareRecipe, ImportRecipe } from '../wailsjs/go/main/App'
 
 // ── Theme ─────────────────────────────────────────────────────────────────────
 const theme = ref(localStorage.getItem('blorbo-theme') || 'light')
@@ -147,6 +149,28 @@ function openExport(id) {
   showExportDialog.value = true
 }
 
+// ── Share / Import ────────────────────────────────────────────────────────────
+async function doShare(id) {
+  try {
+    const path = await ShareRecipe(id)
+    if (path) showToast(`Saved to ${path}`, 'success')
+  } catch (e) {
+    showToast(`Share failed: ${e}`, 'error')
+  }
+}
+
+async function doImport() {
+  try {
+    const r = await ImportRecipe()
+    if (!r) return // user cancelled
+    await listRef.value?.refresh()
+    selectedId.value = r.id
+    showToast(`"${r.title}" imported.`, 'success')
+  } catch (e) {
+    showToast(`Import failed: ${e}`, 'error')
+  }
+}
+
 // ── Archive ───────────────────────────────────────────────────────────────────
 function openArchive(id, title) {
   archiveTargetId.value = id
@@ -170,8 +194,10 @@ async function doArchive() {
 async function doRestore(id) {
   try {
     await RestoreRecipe(id)
-    selectedId.value = id
+    selectedId.value = null
     await listRef.value?.refresh()
+    await nextTick()
+    selectedId.value = id
     showToast('Recipe restored.', 'success')
   } catch (e) {
     showToast(`Restore failed: ${e}`, 'error')

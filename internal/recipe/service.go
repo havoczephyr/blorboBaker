@@ -26,11 +26,13 @@ type IngredientInput struct {
 
 // CreateRequest is the payload for creating a new recipe.
 type CreateRequest struct {
-	Title            string           `json:"title"`
-	Description      string           `json:"description"`
-	Instructions     string           `json:"instructions"`
-	DoughballWarmPct float64          `json:"doughballWarmPct"`
-	DoughballColdPct float64          `json:"doughballColdPct"`
+	Title            string            `json:"title"`
+	Description      string            `json:"description"`
+	Instructions     string            `json:"instructions"`
+	DoughballWarmPct float64           `json:"doughballWarmPct"`
+	DoughballColdPct float64           `json:"doughballColdPct"`
+	Author           string            `json:"author"`
+	ImageData        string            `json:"imageData"`
 	Ingredients      []IngredientInput `json:"ingredients"`
 }
 
@@ -40,7 +42,7 @@ type UpdateRequest = CreateRequest
 // ListRecipes returns all active (non-archived) recipes as lightweight summaries.
 func (s *Service) ListRecipes() ([]db.RecipeSummary, error) {
 	rows, err := s.db.Query(`
-		SELECT id, title, description, updated_at
+		SELECT id, title, description, updated_at, archived_at, (image_data != '') as has_image
 		FROM recipes
 		WHERE archived_at IS NULL
 		ORDER BY updated_at DESC
@@ -55,7 +57,7 @@ func (s *Service) ListRecipes() ([]db.RecipeSummary, error) {
 // ListArchivedRecipes returns all archived recipes as lightweight summaries.
 func (s *Service) ListArchivedRecipes() ([]db.RecipeSummary, error) {
 	rows, err := s.db.Query(`
-		SELECT id, title, description, updated_at
+		SELECT id, title, description, updated_at, archived_at, (image_data != '') as has_image
 		FROM recipes
 		WHERE archived_at IS NOT NULL
 		ORDER BY updated_at DESC
@@ -71,7 +73,7 @@ func scanSummaries(rows *sql.Rows) ([]db.RecipeSummary, error) {
 	var list []db.RecipeSummary
 	for rows.Next() {
 		var r db.RecipeSummary
-		if err := rows.Scan(&r.ID, &r.Title, &r.Description, &r.UpdatedAt); err != nil {
+		if err := rows.Scan(&r.ID, &r.Title, &r.Description, &r.UpdatedAt, &r.ArchivedAt, &r.HasImage); err != nil {
 			return nil, err
 		}
 		list = append(list, r)
@@ -85,11 +87,13 @@ func (s *Service) GetRecipe(id int64) (*db.RecipeWithIngredients, error) {
 	err := s.db.QueryRow(`
 		SELECT id, title, description, instructions,
 		       doughball_warm_pct, doughball_cold_pct,
+		       author, image_data,
 		       created_at, updated_at, archived_at
 		FROM recipes WHERE id = ?
 	`, id).Scan(
 		&r.ID, &r.Title, &r.Description, &r.Instructions,
 		&r.DoughballWarmPct, &r.DoughballColdPct,
+		&r.Author, &r.ImageData,
 		&r.CreatedAt, &r.UpdatedAt, &r.ArchivedAt,
 	)
 	if err == sql.ErrNoRows {
@@ -134,9 +138,9 @@ func (s *Service) CreateRecipe(req CreateRequest) (*db.RecipeWithIngredients, er
 	defer tx.Rollback() //nolint:errcheck
 
 	res, err := tx.Exec(`
-		INSERT INTO recipes (title, description, instructions, doughball_warm_pct, doughball_cold_pct)
-		VALUES (?, ?, ?, ?, ?)
-	`, req.Title, req.Description, req.Instructions, req.DoughballWarmPct, req.DoughballColdPct)
+		INSERT INTO recipes (title, description, instructions, doughball_warm_pct, doughball_cold_pct, author, image_data)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+	`, req.Title, req.Description, req.Instructions, req.DoughballWarmPct, req.DoughballColdPct, req.Author, req.ImageData)
 	if err != nil {
 		return nil, err
 	}
@@ -163,10 +167,12 @@ func (s *Service) UpdateRecipe(id int64, req UpdateRequest) (*db.RecipeWithIngre
 		UPDATE recipes SET
 			title = ?, description = ?, instructions = ?,
 			doughball_warm_pct = ?, doughball_cold_pct = ?,
+			author = ?, image_data = ?,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?
 	`, req.Title, req.Description, req.Instructions,
-		req.DoughballWarmPct, req.DoughballColdPct, id)
+		req.DoughballWarmPct, req.DoughballColdPct,
+		req.Author, req.ImageData, id)
 	if err != nil {
 		return nil, err
 	}

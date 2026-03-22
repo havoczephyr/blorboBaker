@@ -139,6 +139,7 @@ html, body, #app {
 }
 
 .list-title { font-weight: 600; font-size: 15px; color: var(--brown); }
+.list-header-actions { display: flex; gap: 6px; }
 
 .list-section { overflow-y: auto; flex: 1; }
 
@@ -292,6 +293,39 @@ html, body, #app {
   border-top: 1px solid var(--border);
   display: flex;
   justify-content: flex-end;
+}
+.preview-image {
+  margin: 1rem 0;
+}
+.preview-image img {
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.image-upload-area {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+.image-preview-thumb {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.image-dot {
+  margin-left: 4px;
+  font-size: 0.75em;
+}
+.form-hint-inline {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 4px;
 }
 .ingredients-section h3, .instructions-section h3 {
   font-size: 14px;

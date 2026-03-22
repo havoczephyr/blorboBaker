@@ -2,7 +2,10 @@
   <aside class="recipe-list">
     <div class="list-header">
       <span class="list-title">Recipes</span>
-      <button class="btn btn-primary btn-sm" @click="$emit('new')">+ New</button>
+      <div class="list-header-actions">
+        <button class="btn btn-secondary btn-sm" @click="$emit('import')" title="Import .bbaker file">Import</button>
+        <button class="btn btn-primary btn-sm" @click="$emit('new')">+ New</button>
+      </div>
     </div>
 
     <!-- Active recipes -->
@@ -14,7 +17,7 @@
         :class="{ selected: r.id === selectedId }"
         @click="$emit('select', r.id)"
       >
-        <div class="item-title">{{ r.title || 'Untitled' }}</div>
+        <div class="item-title">{{ r.title || 'Untitled' }}<span v-if="r.hasImage" class="image-dot" title="Has photo"> 📷</span></div>
         <div class="item-date">{{ formatDate(r.updatedAt) }}</div>
       </div>
       <div v-if="activeRecipes.length === 0" class="list-empty">No recipes yet.</div>
@@ -50,7 +53,7 @@ import { ref, onMounted } from 'vue'
 import { ListRecipes, ListArchivedRecipes } from '../../wailsjs/go/main/App'
 
 defineProps({ selectedId: { type: Number, default: null } })
-defineEmits(['select', 'new'])
+defineEmits(['select', 'new', 'import'])
 
 const activeRecipes = ref([])
 const archivedRecipes = ref([])

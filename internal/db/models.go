@@ -10,6 +10,8 @@ type Recipe struct {
 	Instructions     string     `json:"instructions"`
 	DoughballWarmPct float64    `json:"doughballWarmPct"`
 	DoughballColdPct float64    `json:"doughballColdPct"`
+	Author           string     `json:"author"`
+	ImageData        string     `json:"imageData"`
 	CreatedAt        time.Time  `json:"createdAt"`
 	UpdatedAt        time.Time  `json:"updatedAt"`
 	ArchivedAt       *time.Time `json:"archivedAt"` // nil = active
@@ -22,6 +24,7 @@ type RecipeSummary struct {
 	Description string     `json:"description"`
 	UpdatedAt   time.Time  `json:"updatedAt"`
 	ArchivedAt  *time.Time `json:"archivedAt"`
+	HasImage    bool       `json:"hasImage"`
 }
 
 // Ingredient represents a single ingredient row.

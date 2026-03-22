@@ -40,7 +40,8 @@ func ScaleRecipe(r *db.RecipeWithIngredients, req ExportRequest) ([]ScaledIngred
 
 	pctSum := sumPercentages(r.Ingredients)
 	if pctSum <= 0 {
-		return nil, fmt.Errorf("no percentage-type ingredients found")
+		// No percentage ingredients — scale proportionally by total batch weight.
+		return scaleByWeight(r.Ingredients, adjustedTarget)
 	}
 
 	// Flour weight is derived from the target adjusted weight over the total
@@ -102,6 +103,42 @@ func flourBase(ingredients []db.Ingredient) *db.Ingredient {
 	return nil
 }
 
+// scaleByWeight proportionally scales all ingredients when no baker's
+// percentages are present. ratio = target / reference total weight.
+func scaleByWeight(ingredients []db.Ingredient, target float64) ([]ScaledIngredient, error) {
+	total := sumWeights(ingredients)
+	if total <= 0 {
+		return nil, fmt.Errorf("recipe has no scalable weight ingredients")
+	}
+	ratio := target / total
+	var result []ScaledIngredient
+	for _, ing := range ingredients {
+		si := ScaledIngredient{Ingredient: ing}
+		switch ing.InputType {
+		case "weight":
+			si.ScaledValue = ing.Value * ratio
+		case "perpart":
+			si.ScaledValue = roundPerPart(ing.Value * ratio)
+		default:
+			si.ScaledValue = ing.Value
+		}
+		si.DisplayStr = formatScaled(si.ScaledValue, ing.Unit, ing.InputType)
+		result = append(result, si)
+	}
+	return result, nil
+}
+
+// sumWeights sums the Value fields of all weight-type ingredients.
+func sumWeights(ingredients []db.Ingredient) float64 {
+	var sum float64
+	for _, ing := range ingredients {
+		if ing.InputType == "weight" {
+			sum += ing.Value
+		}
+	}
+	return sum
+}
+
 // sumPercentages sums the Value fields of all percentage-type ingredients.
 func sumPercentages(ingredients []db.Ingredient) float64 {
 	var sum float64
@@ -125,6 +162,12 @@ func roundPerPart(v float64) float64 {
 // formatScaled returns a human-readable amount string.
 func formatScaled(v float64, unit string, inputType string) string {
 	switch inputType {
+	case "percentage":
+		// Scaled value is always in grams; ignore the stored "%" unit.
+		if v >= 1000 {
+			return fmt.Sprintf("%.2f kg", v/1000)
+		}
+		return fmt.Sprintf("%.0fg", v)
 	case "perpart":
 		n := int(v)
 		if unit == "" || unit == "whole" {
